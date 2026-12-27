@@ -1,0 +1,14 @@
+# Python environment and caches
+.venv/
+__pycache__/
+
+# Downloaded prices
+data/
+
+# Private research notes
+notes/
+
+# Secrets
+.env
+.env.*
+secrets/
