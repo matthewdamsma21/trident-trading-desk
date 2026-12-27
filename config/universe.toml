@@ -1,0 +1,7 @@
+# The markets this project downloads.
+
+# Index ETFs. Safe to test: a fund replaces failed companies for us.
+etfs = ["SPY", "QQQ", "IWM", "DIA"]
+
+# Single stocks wait until there is price data that includes failed companies.
+learning_stocks = []
