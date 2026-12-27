@@ -1,0 +1,5 @@
+# Costs charged in every test. These are estimates, so keep them cautious.
+
+trade = 0.001        # 0.1% each time we buy or sell (fees and slippage)
+borrow_year = 0.01   # 1% a year to borrow shares while short; hard-to-borrow
+                     # stocks can cost far more
