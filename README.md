@@ -1,4 +1,4 @@
-# Trading Desk
+# Trident Trading Desk
 
 **A systematic research and paper-trading platform for stocks and exchange-traded funds (ETFs), developed in collaboration with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding tool.**
 
