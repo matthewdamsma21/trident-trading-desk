@@ -40,8 +40,8 @@ def skill(strategy, market, lags=5):
 
     A strategy that is long half the time earns about half the market's gain
     with no skill at all. This fits a line to remove that part and tests what
-    is left. `lags` allows for results on nearby days being related
-    (Newey-West).
+    is left. `market` can also be a table, to remove several yardsticks at once.
+    `lags` allows for results on nearby days being related (Newey-West).
     """
     y = np.asarray(strategy, dtype=float)
     x = np.column_stack([np.ones(len(y)), np.asarray(market, dtype=float)])
@@ -84,7 +84,19 @@ def reasons_to_reject(days, trades, ideas_tried):
         raise ValueError("there is nothing to compare the strategy with")
     for name in yardsticks:
         reasons += reasons_against(days["strategy"], days[name], YARDSTICKS[name])
+    if len(yardsticks) > 1:  # a blend of them isn't skill either
+        t_stat = skill(days["strategy"], days[yardsticks])[1]
+        if t_stat < pass_mark():
+            reasons.append(f"t-stat {t_stat:.2f} against all yardsticks together "
+                           f"is below {pass_mark():.2f}")
     return reasons
+
+
+def weakest_score(days):
+    """Return the lowest t-statistic against any yardstick, or all together."""
+    yardsticks = [name for name in YARDSTICKS if name in days]
+    return min(skill(days["strategy"], days[names])[1]
+               for names in [*yardsticks, yardsticks])
 
 
 def reasons_against(strategy, yardstick, label):
