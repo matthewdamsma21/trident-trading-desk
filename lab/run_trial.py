@@ -1,13 +1,13 @@
-"""Test one strategy on practice prices and log the result, pass or fail.
+"""The first test runner, for one ETF at a time. It is closed to new tests.
 
-Usage: python lab/run_trial.py trend SPY
-       python lab/run_trial.py trend SPY QQQ IWM DIA
+The referee in referee/exam.py counts every try now. A second way to run tests
+would allow tries that it never sees. This file stays because it shows how the 12
+results in reports/trials.csv were made.
 """
 
 import csv
 import hashlib
 import importlib.util
-import sys
 import tomllib
 from datetime import date
 
@@ -105,13 +105,7 @@ def write_log(row):
 
 
 def main():
-    if len(sys.argv) < 3:
-        raise SystemExit("Usage: python lab/run_trial.py trend SPY")
-    for symbol in sys.argv[2:]:
-        row = test(sys.argv[1], symbol.upper())
-        write_log(row)
-        print(f"  {row['verdict']}: {row['reasons'] or 'passed every gate'}")
-    print("\nLogged to reports/trials.csv")
+    raise SystemExit("Closed: new tests go through the referee, in referee/exam.py")
 
 
 if __name__ == "__main__":

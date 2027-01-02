@@ -9,11 +9,11 @@ paper trading, risk controls or AI agents.
 |---|---|
 | `lab/backtest.py` | Turns a strategy's signals into daily returns, with costs |
 | `lab/stats.py` | Scores the result and decides whether it passes |
-| `lab/run_trial.py` | Tests one strategy and logs the result, pass or fail |
+| `lab/run_trial.py` | Made the 12 results below. New tests go through `referee/exam.py` |
 | `lab/check_luck.py` | Proves that random strategies are rejected |
 | `lab/strategies/` | Three simple example strategies |
 | `config/costs.toml` | Trading and borrowing costs |
-| `reports/trials.csv` | The log of every test |
+| `reports/trials.csv` | The log of the first 12 tests |
 | `tests/test_backtest.py` | Checks the backtester against answers worked out by hand |
 
 ## How a test works
@@ -76,10 +76,6 @@ also found the results of this kind of market timing to be highly overstated.
   never looks ahead.
 
 ## Commands (Windows, from the project folder)
-
-```powershell
-.venv\Scripts\python lab\run_trial.py trend SPY
-```
 
 ```powershell
 .venv\Scripts\python lab\check_luck.py
