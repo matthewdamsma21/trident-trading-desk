@@ -161,6 +161,18 @@ class PassingRules(unittest.TestCase):
         self.assertIn("against an equal mix of all sectors", reasons)
         self.assertNotIn("the US stock market", reasons)
 
+    def test_a_blend_of_the_yardsticks_is_rejected(self):
+        # Mixing two bumpy yardsticks is smoother than either, but isn't skill.
+        rng = np.random.default_rng(5)
+        market = pd.Series(rng.normal(0.0005, 0.01, 20000))
+        equal_mix = pd.Series(rng.normal(0.0005, 0.01, 20000))
+        blend = (market + equal_mix) / 2 + rng.normal(0, 0.0005, 20000)
+        days = pd.DataFrame(
+            {"strategy": blend, "us_market": market, "equal_mix": equal_mix})
+        reasons = stats.reasons_to_reject(days, 100, 1)
+        self.assertEqual(len(reasons), 1)
+        self.assertIn("against all yardsticks together", reasons[0])
+
     def test_scoring_without_a_yardstick_is_refused(self):
         with self.assertRaisesRegex(ValueError, "nothing to compare"):
             stats.reasons_to_reject(pd.DataFrame({"strategy": [0.1, 0.2]}), 100, 1)

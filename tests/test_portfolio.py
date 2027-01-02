@@ -20,6 +20,10 @@ COSTLY = {"trade": 0.001}
 HOLD = [None, None]  # a blank row: leave everything alone
 
 
+def cash_at(rate, table):
+    return pd.Series(rate, index=table.index, dtype=float)
+
+
 def make_table(rows):
     days = pd.date_range("2005-01-03", periods=len(rows)).strftime("%Y-%m-%d")
     return pd.DataFrame(rows, index=days, columns=["Food", "Steel"], dtype=float)
@@ -29,12 +33,13 @@ class Portfolio(unittest.TestCase):
     # Food gains 10% every day and Steel never moves.
     returns = make_table([[0.1, 0.0]] * 4)
 
-    def results(self, orders, costs=FREE):
-        daily, _ = portfolio.run(self.returns, make_table(orders), costs)
+    def results(self, orders, costs=FREE, cash=0.0):
+        daily, _ = portfolio.run(
+            self.returns, make_table(orders), cash_at(cash, self.returns), costs)
         return daily.tolist()
 
-    def check(self, orders, answers, costs=FREE):
-        np.testing.assert_allclose(self.results(orders, costs), answers, atol=1e-12)
+    def check(self, orders, answers, costs=FREE, cash=0.0):
+        np.testing.assert_allclose(self.results(orders, costs, cash), answers, atol=1e-12)
 
     def test_earns_from_two_days_after_the_decision(self):
         # Decided on day 1, bought at day 2's close, so day 3 is the first gain.
@@ -55,18 +60,31 @@ class Portfolio(unittest.TestCase):
         self.check([[0.2, 0], [0, 0.2], HOLD, HOLD],
                    [0, -0.0002, 1.02 * (1 - 0.001 * 42.4 / 102) - 1, 0], COSTLY)
 
+    def test_spare_cash_earns_interest(self):
+        # Cash pays 1% a day. After buying $20 of Food at day 2's close, $80 of
+        # every $100 is still in cash.
+        daily = self.results([[0.2, 0], HOLD, HOLD, HOLD], cash=0.01)
+        np.testing.assert_allclose(daily[:3], [0.01, 0.01, 0.02 + 0.008], atol=1e-12)
+
+    def test_missing_cash_rate_is_refused(self):
+        cash = cash_at(0.01, self.returns)
+        cash.iloc[1] = None
+        with self.assertRaisesRegex(ValueError, "cash rate"):
+            portfolio.run(self.returns, self.returns * 0, cash, FREE)
+
     def test_missing_price_while_holding_is_refused(self):
         returns = self.returns.copy()
         returns.iloc[3, 0] = None
         orders = make_table([[0.2, 0], HOLD, HOLD, HOLD])
         with self.assertRaisesRegex(ValueError, "Food has no return"):
-            portfolio.run(returns, orders, FREE)
+            portfolio.run(returns, orders, cash_at(0, returns), FREE)
 
     def test_missing_price_is_fine_when_not_held(self):
         returns = self.returns.copy()
         returns["Steel"] = None
         orders = make_table([[0.2, 0], HOLD, HOLD, HOLD])
-        daily, _ = portfolio.run(returns.astype(float), orders, FREE)
+        daily, _ = portfolio.run(
+            returns.astype(float), orders, cash_at(0, returns), FREE)
         self.assertAlmostEqual(daily.iloc[2], 0.02)
 
     def test_bad_orders_are_refused(self):
@@ -78,12 +96,13 @@ class Portfolio(unittest.TestCase):
     def test_borrowing_is_refused(self):
         wide = pd.DataFrame(0.0, index=self.returns.index, columns=list("ABCDEF"))
         with self.assertRaisesRegex(ValueError, "borrow"):
-            portfolio.run(wide, wide + 0.18, FREE)  # six at 18% is 108%
+            portfolio.run(wide, wide + 0.18, cash_at(0, wide), FREE)  # six at 18% is 108%
 
     def test_trade_count(self):
         # Buys Food, trims it, then switches to Steel: two positions opened.
         _, holdings = portfolio.run(
-            self.returns, make_table([[0.2, 0], [0, 0.2], HOLD, HOLD]), FREE)
+            self.returns, make_table([[0.2, 0], [0, 0.2], HOLD, HOLD]),
+            cash_at(0, self.returns), FREE)
         self.assertEqual(portfolio.count_trades(holdings), 2)
 
     def test_peeking_is_caught(self):
@@ -99,6 +118,7 @@ class Yardsticks(unittest.TestCase):
         days = pd.date_range("2005-01-28", periods=6).strftime("%Y-%m-%d")
         self.returns = pd.DataFrame(0.01, index=days, columns=list("ABCDE"))
         self.market = pd.Series(0.02, index=days)
+        self.cash = pd.Series(0.0, index=days)
 
     def test_equal_mix_is_ordered_once_a_month(self):
         # January 28 is the first day, and February 1 is the fifth.
@@ -114,15 +134,38 @@ class Yardsticks(unittest.TestCase):
 
     def test_equal_mix_pays_costs_too(self):
         orders = self.returns * 0  # a strategy that stays in cash
-        days, _ = portfolio.compare(self.returns, orders, self.market, COSTLY)
+        days, _ = portfolio.compare(
+            self.returns, orders, self.market, self.cash, COSTLY)
         self.assertEqual(days["strategy"].tolist(), [0] * 6)
         self.assertEqual(days["us_market"].tolist(), [0.02] * 6)
         np.testing.assert_allclose(days["equal_mix"], [0, -0.001] + [0.01] * 4)
 
+    def test_only_gains_above_cash_are_scored(self):
+        # Staying in cash earns exactly the cash rate, so it scores zero.
+        cash = self.cash + 0.005
+        days, _ = portfolio.compare(
+            self.returns, self.returns * 0, self.market, cash, FREE)
+        np.testing.assert_allclose(days["strategy"], 0, atol=1e-12)
+        np.testing.assert_allclose(days["us_market"], 0.015)
+        np.testing.assert_allclose(days["equal_mix"], [0, 0] + [0.005] * 4, atol=1e-12)
+
+    def test_calm_sectors_get_no_free_credit(self):
+        # Sectors that move 70% as much as the market, with no skill at all.
+        rng = np.random.default_rng(4)
+        days = pd.date_range("1950-01-01", periods=20000).strftime("%Y-%m-%d")
+        cash = pd.Series(0.0002, index=days)
+        extra = pd.Series(rng.normal(0.0003, 0.01, 20000), index=days)
+        sectors = pd.DataFrame({name: cash + 0.7 * extra for name in "ABCDE"})
+        table, _ = portfolio.compare(
+            sectors, portfolio.equal_mix(sectors), extra + cash, cash, FREE)
+        gain, _ = stats.skill(table["strategy"], table["us_market"])
+        self.assertAlmostEqual(gain, 0, places=3)
+
     def test_market_must_cover_the_same_days(self):
         for bad in (self.market.iloc[1:], self.market.where(self.market.index > "2005-01-29")):
             with self.subTest(len(bad)), self.assertRaisesRegex(ValueError, "US stock market"):
-                portfolio.compare(self.returns, self.returns * 0, bad, FREE)
+                portfolio.compare(
+                    self.returns, self.returns * 0, bad, self.cash, FREE)
 
     def test_owning_every_sector_equally_is_rejected(self):
         rng = np.random.default_rng(3)
@@ -132,7 +175,7 @@ class Yardsticks(unittest.TestCase):
         sectors = pd.DataFrame({name: market + rng.normal(0.0005, 0.005, 5000)
                                 for name in "ABCDEFGH"})
         table, holdings = portfolio.compare(
-            sectors, portfolio.equal_mix(sectors), market, COSTLY)
+            sectors, portfolio.equal_mix(sectors), market, cash_at(0, sectors), COSTLY)
         reasons = " ".join(stats.reasons_to_reject(table, 100, 1))
         self.assertIn("against an equal mix of all sectors", reasons)
         self.assertNotIn("the US stock market", reasons)

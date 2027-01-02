@@ -32,11 +32,23 @@ def check_orders(orders, returns):
         raise ValueError("orders can't use borrowed money")
 
 
-def run(returns, orders, costs):
-    """Return the account's daily returns, and what it held during each day."""
+def check_daily(series, returns, name):
+    """Stop the test unless there is one number for every day."""
+    if not series.index.equals(returns.index) or series.isna().any():
+        raise ValueError(f"{name} needs a number for every day")
+
+
+def run(returns, orders, cash, costs):
+    """Return the account's daily returns, and what it held during each day.
+
+    `cash` is the interest rate for each day, paid on money that isn't invested.
+    """
     check_orders(orders, returns)
+    check_daily(cash, returns, "the cash rate")
     moves = returns.to_numpy()
     trades = orders.shift(1).to_numpy()  # each order trades at the next close
+    interest = cash.to_numpy()
+    fees = np.broadcast_to(costs["trade"], len(returns))  # one cost, or one a day
     held = np.zeros(len(returns.columns))
     daily, holdings = [], []
 
@@ -49,12 +61,13 @@ def run(returns, orders, costs):
 
         # Holdings grow at different speeds, so their shares drift.
         worth = held * (1 + np.where(held > 0, move, 0.0))
-        growth = 1 + (worth - held).sum()
+        idle = 1 - held.sum()
+        growth = 1 + (worth - held).sum() + idle * interest[today]
         held = worth / growth
 
         cost = 0.0
         if not np.isnan(trades[today]).any():
-            cost = np.abs(trades[today] - held).sum() * costs["trade"]
+            cost = np.abs(trades[today] - held).sum() * fees[today]
             held = trades[today]
         daily.append(growth * (1 - cost) - 1)
 
@@ -78,18 +91,20 @@ def equal_mix(returns):
     return orders.where(pd.Series(first_day, index=returns.index), axis=0)
 
 
-def compare(returns, orders, us_market, costs):
+def compare(returns, orders, us_market, cash, costs):
     """Run a strategy beside the two things it must beat.
 
     The equal mix waits a day and pays costs, just like the strategy. The US
     stock market is free to own here, which makes it slightly harder to beat.
+
+    The cash rate is taken off all three, so only gains above cash are scored.
+    Otherwise a calm strategy would get credit for interest, not skill.
     """
-    if not us_market.index.equals(returns.index) or us_market.isna().any():
-        raise ValueError("the US stock market needs a return for every day")
-    strategy, holdings = run(returns, orders, costs)
-    mix, _ = run(returns, equal_mix(returns), costs)
+    check_daily(us_market, returns, "the US stock market")
+    strategy, holdings = run(returns, orders, cash, costs)
+    mix, _ = run(returns, equal_mix(returns), cash, costs)
     days = pd.DataFrame({"strategy": strategy, "us_market": us_market, "equal_mix": mix})
-    return days, holdings
+    return days.sub(cash, axis=0), holdings
 
 
 def count_trades(holdings):

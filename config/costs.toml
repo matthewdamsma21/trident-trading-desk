@@ -3,3 +3,19 @@
 trade = 0.001        # 0.1% each time we buy or sell (fees and slippage)
 borrow_year = 0.01   # 1% a year to borrow shares while short; hard-to-borrow
                      # stocks can cost far more
+
+# Higher costs for older years, used only by the stress test in lab/stress.py.
+# These steps are rounded estimates, set so that 1925 to 2000 averages 0.84%, as
+# in Jones, "A Century of Stock Market Liquidity and Trading Costs" (2002).
+
+[[trade_history]]
+until = "1975-12-31"  # brokers charged fixed commissions
+trade = 0.010
+
+[[trade_history]]
+until = "1990-12-31"
+trade = 0.006
+
+[[trade_history]]
+until = "2000-12-31"
+trade = 0.0035
