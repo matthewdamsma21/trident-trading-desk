@@ -1,0 +1,5 @@
+# The types of trading rule the desk may test. The referee refuses any other.
+# Each type gets one final exam, so a new name here means one more exam.
+# Only the maintainer adds a type. The first ones arrive with the menu of rules.
+
+types = []

@@ -10,7 +10,7 @@ Trident Trading Desk evaluates investment strategies against market history and 
 
 Testing many strategies on historical prices will always produce some that appear profitable by luck alone. AI amplifies this risk by generating ideas faster than they can be properly examined.
 
-Trident is built around that problem. Every idea must reach the same strict mark, set to keep the chance of any lucky pass near 5% across 500 tests. Each idea receives a single attempt at a final exam, and every strategy test is recorded.
+Trident is built around that problem. Every idea must reach the same strict mark, set to keep the chance of any lucky pass near 5% across 500 tests. Each type of trading rule receives a single attempt at a final exam, and every strategy test is recorded.
 
 ## Architecture
 
@@ -29,16 +29,16 @@ flowchart LR
 | **Research** | AI | Selects ideas from a fixed menu of established trading rules and documents the reasoning behind each |
 | **Review** | AI | Challenges each idea before testing, with authority to reject but not approve |
 | **Strategy testing** | Code | Measures performance after trading costs and compares it with holding the US stock market |
-| **Final exam** | Code | Evaluates each idea once on data withheld from earlier testing |
+| **Final exam** | Code | Evaluates the best idea of each type once, on data withheld from earlier testing |
 | **Approval** | Person | Reviews the evidence and decides whether a strategy proceeds |
 | **Risk controls** | Code | Enforce position, loss and drawdown limits on every order |
 | **Paper account** | Code | Executes approved strategies with paper money and reports daily |
 
 ## Evaluation process
 
-1. **Historical testing.** Strategies are tested on data from 1926 to 2015, covering 38 US sectors as defined by the [Kenneth French data library](https://mba.tuck.dartmouth.edu/pages/faculty/Ken.French/Data_Library/det_38_ind_port.html). A strategy must outperform the US stock market, after costs, by more than chance would explain.
+1. **Historical testing.** Strategies are tested on data from 1926 to 2015, covering 38 US sectors as defined by the [Kenneth French data library](https://mba.tuck.dartmouth.edu/pages/faculty/Ken.French/Data_Library/det_38_ind_port.html). A strategy must outperform both the US stock market and an equal mix of all 38 sectors, after costs, by more than chance would explain.
 2. **Stress testing.** Successful strategies are retested with delayed trades, doubled costs and altered settings.
-3. **Final exam.** Data from 2016 onward is withheld, and each strategy is evaluated on it once.
+3. **Final exam.** Data from 2016 onward is withheld, and only the best strategy of each type is evaluated on it, once.
 4. **Paper trading.** Approved strategies trade on new prices for at least six months, and their results are compared with the original tests.
 
 ## Risk management
@@ -72,6 +72,7 @@ trading-desk/
 │   └── settings.json          Limits on what Claude Code can access
 ├── config/
 │   ├── costs.toml             Trading costs used in every test
+│   ├── rule_types.toml        Types of trading rule the platform may test
 │   └── universe.toml          Stocks and ETFs the platform covers
 ├── ideas/                     Proposed ideas and the reasoning behind them
 ├── lab/
@@ -81,7 +82,7 @@ trading-desk/
 │   ├── portfolio.py           Tests a strategy across many sectors at once
 │   ├── stats.py               Scores the result and decides if it passes
 │   ├── stress.py              Retests with delays, higher costs and new settings
-│   ├── run_trial.py           Runs one test and records it
+│   ├── run_trial.py           First test runner, closed since the referee took over
 │   ├── check_luck.py          Confirms that random strategies are rejected
 │   └── strategies/            Menu of approved trading rules
 │       ├── long/
@@ -95,8 +96,9 @@ trading-desk/
 │   ├── account.py             Runs approved strategies with paper money
 │   └── report.py              Writes the daily report
 ├── reports/
-│   ├── trials.csv             Log of every strategy test
-│   ├── exams.csv              Log of every final exam
+│   ├── trials.csv             Log of the first 12 strategy tests
+│   ├── referee.csv            Log of every later test and every final exam
+│   ├── referee_seal.txt       Shows if the end of that log was changed
 │   └── daily/                 Daily paper trading reports
 ├── tests/                     Automated checks for each component
 ├── CLAUDE.md                  Working instructions for Claude Code
